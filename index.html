@@ -3,9 +3,194 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hello World</title>
+  <title>Pong</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 16px;
+      background: #10151c;
+      color: #e8edf2;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+    }
+    canvas {
+      width: min(100%, 800px, 140vh);
+      height: auto;
+      background: #18202a;
+      border-radius: 8px;
+      touch-action: none;
+      cursor: pointer;
+    }
+    p { margin: 0; color: #9aa7b4; font-size: 14px; text-align: center; line-height: 1.5; }
+  </style>
 </head>
 <body>
-  <h1>Hello World</h1>
+  <canvas id="game" width="800" height="500" aria-label="Pong-Spielfeld"></canvas>
+  <p>Maus, Finger oder W/S bzw. Pfeiltasten: Schläger bewegen. Leertaste: Start und Pause.</p>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const PADDLE_W = 12, PADDLE_H = 90, MARGIN = 24, R = 8;
+    const PLAYER_SPEED = 480, CPU_SPEED = 290;
+    const START_SPEED = 360, MAX_SPEED = 800, WIN_SCORE = 7;
+
+    const player = { y: H / 2, score: 0 };
+    const cpu = { y: H / 2, score: 0 };
+    const ball = { x: W / 2, y: H / 2, vx: 0, vy: 0 };
+    const keys = new Set();
+    let state = 'start'; // start | playing | paused | over
+    let serveDelay = 0;
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const clampPaddle = y => clamp(y, PADDLE_H / 2, H - PADDLE_H / 2);
+
+    function serve(direction) {
+      const angle = (Math.random() - 0.5) * Math.PI / 3;
+      ball.x = W / 2;
+      ball.y = H / 2;
+      ball.vx = Math.cos(angle) * START_SPEED * direction;
+      ball.vy = Math.sin(angle) * START_SPEED;
+      serveDelay = 0.7;
+    }
+
+    function toggle() {
+      if (state === 'playing') {
+        state = 'paused';
+      } else if (state === 'paused') {
+        state = 'playing';
+      } else {
+        player.score = cpu.score = 0;
+        player.y = cpu.y = H / 2;
+        serve(Math.random() < 0.5 ? -1 : 1);
+        state = 'playing';
+      }
+    }
+
+    // Der Treffpunkt auf dem Schläger bestimmt den Winkel, jeder Treffer macht den Ball schneller.
+    function bounce(paddle, direction) {
+      const offset = clamp((ball.y - paddle.y) / (PADDLE_H / 2), -1, 1);
+      const speed = Math.min(Math.hypot(ball.vx, ball.vy) * 1.06, MAX_SPEED);
+      const angle = offset * Math.PI / 3.5;
+      ball.vx = Math.cos(angle) * speed * direction;
+      ball.vy = Math.sin(angle) * speed;
+    }
+
+    function point(scorer, direction) {
+      scorer.score++;
+      if (scorer.score >= WIN_SCORE) state = 'over';
+      else serve(direction);
+    }
+
+    function update(dt) {
+      const up = keys.has('ArrowUp') || keys.has('KeyW');
+      const down = keys.has('ArrowDown') || keys.has('KeyS');
+      player.y = clampPaddle(player.y + (down - up) * PLAYER_SPEED * dt);
+
+      const target = ball.vx > 0 ? ball.y : H / 2;
+      if (Math.abs(target - cpu.y) > 10) {
+        cpu.y = clampPaddle(cpu.y + clamp(target - cpu.y, -CPU_SPEED * dt, CPU_SPEED * dt));
+      }
+
+      if (serveDelay > 0) { serveDelay -= dt; return; }
+
+      const oldX = ball.x;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      if (ball.y < R) { ball.y = R; ball.vy = Math.abs(ball.vy); }
+      if (ball.y > H - R) { ball.y = H - R; ball.vy = -Math.abs(ball.vy); }
+
+      const left = MARGIN + PADDLE_W + R, right = W - left;
+      const hits = paddle => Math.abs(ball.y - paddle.y) <= PADDLE_H / 2 + R;
+      if (ball.vx < 0 && oldX >= left && ball.x < left && hits(player)) {
+        ball.x = left;
+        bounce(player, 1);
+      } else if (ball.vx > 0 && oldX <= right && ball.x > right && hits(cpu)) {
+        ball.x = right;
+        bounce(cpu, -1);
+      }
+
+      if (ball.x < -R) point(cpu, 1);
+      else if (ball.x > W + R) point(player, -1);
+    }
+
+    function text(str, x, y, size, color = '#e8edf2') {
+      ctx.fillStyle = color;
+      ctx.font = `bold ${size}px ui-monospace, Menlo, Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(str, x, y);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = '#334150';
+      for (let y = 10; y < H; y += 30) ctx.fillRect(W / 2 - 2, y, 4, 16);
+      text(player.score, W / 4, 70, 48, '#5fd3a5');
+      text(cpu.score, W * 3 / 4, 70, 48, '#f2a65a');
+
+      ctx.fillStyle = '#5fd3a5';
+      ctx.fillRect(MARGIN, player.y - PADDLE_H / 2, PADDLE_W, PADDLE_H);
+      ctx.fillStyle = '#f2a65a';
+      ctx.fillRect(W - MARGIN - PADDLE_W, cpu.y - PADDLE_H / 2, PADDLE_W, PADDLE_H);
+
+      if (state === 'playing') {
+        ctx.fillStyle = '#e8edf2';
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      ctx.fillStyle = 'rgba(16, 21, 28, 0.75)';
+      ctx.fillRect(0, 0, W, H);
+      const title = state === 'start' ? 'PONG'
+        : state === 'paused' ? 'Pause'
+        : player.score > cpu.score ? 'Gewonnen!' : 'Verloren!';
+      text(title, W / 2, H / 2 - 10, 56);
+      if (state === 'over') text(`${player.score} : ${cpu.score}`, W / 2, H / 2 - 80, 32);
+      text(state === 'paused' ? 'Klick oder Leertaste: weiter' : 'Klick oder Leertaste: Start',
+        W / 2, H / 2 + 40, 20, '#9aa7b4');
+    }
+
+    addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (e.code === 'Space' && !e.repeat) toggle();
+      keys.add(e.code);
+    });
+    addEventListener('keyup', e => keys.delete(e.code));
+    addEventListener('blur', () => {
+      keys.clear();
+      if (state === 'playing') state = 'paused';
+    });
+
+    function follow(e) {
+      if (state !== 'playing') return;
+      const rect = canvas.getBoundingClientRect();
+      player.y = clampPaddle((e.clientY - rect.top) / rect.height * H);
+    }
+    canvas.addEventListener('pointermove', follow);
+    canvas.addEventListener('pointerdown', e => {
+      if (state !== 'playing') toggle();
+      follow(e);
+    });
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(Math.max(now - last, 0) / 1000, 1 / 30);
+      last = now;
+      if (state === 'playing') update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
 </body>
 </html>

@@ -1,10 +1,15 @@
 # Miniapp
 
-Eine kleine statische Webseite, die „Hello World“ anzeigt.
+Ein kleines Pong-Spiel für den Browser, gegen den Computer. Wer zuerst 7 Punkte hat, gewinnt.
 
 **Live:** https://cisne31.github.io/Miniapp/
 
-## Lokal ansehen
+## Steuerung
+
+- **Schläger bewegen:** Maus, Finger, W/S oder Pfeiltasten
+- **Start und Pause:** Leertaste (Start auch per Klick oder Tippen)
+
+## Lokal spielen
 
 ```
 git clone https://github.com/cisne31/Miniapp.git

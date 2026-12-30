@@ -4,6 +4,10 @@ Ein kleines Pong-Spiel für den Browser, gegen den Computer. Wer zuerst 7 Punkte
 
 **Live:** https://cisne31.github.io/Miniapp/
 
+Zum Spielen auf dem Handy den Code scannen:
+
+<img src="qr-code.png" alt="QR-Code zu https://cisne31.github.io/Miniapp/" width="200">
+
 ## Steuerung
 
 - **Schläger bewegen:** Maus, Finger, W/S oder Pfeiltasten

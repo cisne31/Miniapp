@@ -19,13 +19,25 @@
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
+    #privacy {
+      position: fixed;
+      left: 50%;
+      bottom: 48px;
+      transform: translateX(-50%);
+      padding: 10px 16px;
+      color: #9aa7b4;
+      font: 14px ui-monospace, Menlo, Consolas, monospace;
+    }
+    #privacy[hidden] { display: none; }
   </style>
 </head>
 <body>
   <canvas id="game" aria-label="Pong-Spielfeld"></canvas>
+  <a id="privacy" href="datenschutz.html">Datenschutz</a>
 
   <script>
     const canvas = document.getElementById('game');
+    const privacyLink = document.getElementById('privacy');
     const ctx = canvas.getContext('2d');
     // Das Feld ist immer H = 500 Einheiten breit, die Länge W richtet sich nach dem Fenster.
     // Im Hochformat wird es gedreht: Spieler unten, Computer oben.
@@ -222,6 +234,7 @@
       last = now;
       if (state === 'playing') update(dt);
       draw();
+      privacyLink.hidden = state === 'playing';
       requestAnimationFrame(loop);
     }
     requestAnimationFrame(loop);

@@ -15,6 +15,17 @@ Zum Spielen auf dem Handy den Code scannen:
 
 Das Spielfeld füllt das ganze Browserfenster. Im Hochformat spielst du unten, der Computer oben.
 
+## Sticker
+
+<img src="sticker.png" alt="Sticker mit der Frage „Lust auf Pong?“ und dem QR-Code zum Spiel" width="240">
+
+Zum Ausdrucken:
+
+- [Einzelner Sticker](sticker.png), 63 × 90 mm
+- [A4-Bogen mit 9 Stickern](sticker-a4.png), in Originalgröße (100 %) drucken
+
+Bitte nur dort aufkleben, wo es erlaubt ist.
+
 ## Lokal spielen
 
 ```

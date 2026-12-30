@@ -5,39 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pong</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      padding: 16px;
-      background: #10151c;
-      color: #e8edf2;
-      font-family: ui-monospace, Menlo, Consolas, monospace;
-    }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #18202a; }
     canvas {
-      width: min(100%, 800px, 140vh);
-      height: auto;
-      background: #18202a;
-      border-radius: 8px;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
       touch-action: none;
       cursor: pointer;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
-    p { margin: 0; color: #9aa7b4; font-size: 14px; text-align: center; line-height: 1.5; }
   </style>
 </head>
 <body>
-  <canvas id="game" width="800" height="500" aria-label="Pong-Spielfeld"></canvas>
-  <p>Maus, Finger oder W/S bzw. Pfeiltasten: Schläger bewegen. Leertaste: Start und Pause.</p>
+  <canvas id="game" aria-label="Pong-Spielfeld"></canvas>
 
   <script>
     const canvas = document.getElementById('game');
     const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
+    // Das Feld ist immer H = 500 Einheiten breit, die Länge W richtet sich nach dem Fenster.
+    // Im Hochformat wird es gedreht: Spieler unten, Computer oben.
+    const H = 500;
+    let W = 800, portrait = false, scale = 1;
+    const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
     const PADDLE_W = 12, PADDLE_H = 90, MARGIN = 24, R = 8;
     const PLAYER_SPEED = 480, CPU_SPEED = 290;
     const START_SPEED = 360, MAX_SPEED = 800, WIN_SCORE = 7;
@@ -52,12 +46,32 @@
     const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
     const clampPaddle = y => clamp(y, PADDLE_H / 2, H - PADDLE_H / 2);
 
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const turned = rect.height > rect.width;
+      if (turned !== portrait && state === 'playing') state = 'paused';
+      portrait = turned;
+      scale = Math.min(canvas.width, canvas.height) / H;
+      const ratio = Math.max(canvas.width, canvas.height) / scale / W;
+      W *= ratio;
+      ball.x *= ratio;
+      ball.vx *= ratio;
+      ball.vy *= ratio;
+    }
+
+    // Auf längeren Feldern ist der Ball entsprechend schneller.
+    const speedFor = v => v * W / 800;
+
     function serve(direction) {
       const angle = (Math.random() - 0.5) * Math.PI / 3;
       ball.x = W / 2;
       ball.y = H / 2;
-      ball.vx = Math.cos(angle) * START_SPEED * direction;
-      ball.vy = Math.sin(angle) * START_SPEED;
+      ball.vx = Math.cos(angle) * speedFor(START_SPEED) * direction;
+      ball.vy = Math.sin(angle) * speedFor(START_SPEED);
       serveDelay = 0.7;
     }
 
@@ -77,7 +91,7 @@
     // Der Treffpunkt auf dem Schläger bestimmt den Winkel, jeder Treffer macht den Ball schneller.
     function bounce(paddle, direction) {
       const offset = clamp((ball.y - paddle.y) / (PADDLE_H / 2), -1, 1);
-      const speed = Math.min(Math.hypot(ball.vx, ball.vy) * 1.06, MAX_SPEED);
+      const speed = Math.min(Math.hypot(ball.vx, ball.vy) * 1.06, speedFor(MAX_SPEED));
       const angle = offset * Math.PI / 3.5;
       ball.vx = Math.cos(angle) * speed * direction;
       ball.vy = Math.sin(angle) * speed;
@@ -90,8 +104,8 @@
     }
 
     function update(dt) {
-      const up = keys.has('ArrowUp') || keys.has('KeyW');
-      const down = keys.has('ArrowDown') || keys.has('KeyS');
+      const up = ['ArrowUp', 'KeyW', 'ArrowLeft', 'KeyA'].some(k => keys.has(k));
+      const down = ['ArrowDown', 'KeyS', 'ArrowRight', 'KeyD'].some(k => keys.has(k));
       player.y = clampPaddle(player.y + (down - up) * PLAYER_SPEED * dt);
 
       const target = ball.vx > 0 ? ball.y : H / 2;
@@ -130,38 +144,53 @@
     }
 
     function draw() {
-      ctx.clearRect(0, 0, W, H);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Spielfeld, im Hochformat gedreht
+      if (portrait) ctx.setTransform(0, -scale, scale, 0, 0, W * scale);
+      else ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.fillStyle = '#334150';
       for (let y = 10; y < H; y += 30) ctx.fillRect(W / 2 - 2, y, 4, 16);
-      text(player.score, W / 4, 70, 48, '#5fd3a5');
-      text(cpu.score, W * 3 / 4, 70, 48, '#f2a65a');
-
       ctx.fillStyle = '#5fd3a5';
       ctx.fillRect(MARGIN, player.y - PADDLE_H / 2, PADDLE_W, PADDLE_H);
       ctx.fillStyle = '#f2a65a';
       ctx.fillRect(W - MARGIN - PADDLE_W, cpu.y - PADDLE_H / 2, PADDLE_W, PADDLE_H);
-
       if (state === 'playing') {
         ctx.fillStyle = '#e8edf2';
         ctx.beginPath();
         ctx.arc(ball.x, ball.y, R, 0, Math.PI * 2);
         ctx.fill();
-        return;
       }
+
+      // Text, immer aufrecht
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      const vw = portrait ? H : W, vh = portrait ? W : H;
+      if (portrait) {
+        text(cpu.score, 40, vh / 2 - 30, 48, '#f2a65a');
+        text(player.score, 40, vh / 2 + 64, 48, '#5fd3a5');
+      } else {
+        text(player.score, vw / 4, 70, 48, '#5fd3a5');
+        text(cpu.score, vw * 3 / 4, 70, 48, '#f2a65a');
+      }
+      if (state === 'playing') return;
+
       ctx.fillStyle = 'rgba(16, 21, 28, 0.75)';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, vw, vh);
       const title = state === 'start' ? 'PONG'
         : state === 'paused' ? 'Pause'
         : player.score > cpu.score ? 'Gewonnen!' : 'Verloren!';
-      text(title, W / 2, H / 2 - 10, 56);
-      if (state === 'over') text(`${player.score} : ${cpu.score}`, W / 2, H / 2 - 80, 32);
-      text(state === 'paused' ? 'Klick oder Leertaste: weiter' : 'Klick oder Leertaste: Start',
-        W / 2, H / 2 + 40, 20, '#9aa7b4');
+      text(title, vw / 2, vh / 2 - 10, 56);
+      if (state === 'over') text(`${player.score} : ${cpu.score}`, vw / 2, vh / 2 - 80, 32);
+      const action = touch ? 'Tippen' : 'Klick oder Leertaste';
+      text(`${action}: ${state === 'paused' ? 'weiter' : 'Start'}`, vw / 2, vh / 2 + 40, 20, '#9aa7b4');
+      const help = touch ? 'Schläger mit dem Finger bewegen' : 'Schläger: Maus, WASD oder Pfeiltasten';
+      text(help, vw / 2, vh / 2 + 80, 16, '#9aa7b4');
     }
 
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'Space' && !e.repeat) toggle();
       keys.add(e.code);
     });
@@ -174,13 +203,18 @@
     function follow(e) {
       if (state !== 'playing') return;
       const rect = canvas.getBoundingClientRect();
-      player.y = clampPaddle((e.clientY - rect.top) / rect.height * H);
+      player.y = clampPaddle(portrait
+        ? (e.clientX - rect.left) / rect.width * H
+        : (e.clientY - rect.top) / rect.height * H);
     }
     canvas.addEventListener('pointermove', follow);
     canvas.addEventListener('pointerdown', e => {
       if (state !== 'playing') toggle();
       follow(e);
     });
+
+    addEventListener('resize', resize);
+    resize();
 
     let last = performance.now();
     function loop(now) {

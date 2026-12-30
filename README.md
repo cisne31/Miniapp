@@ -10,8 +10,10 @@ Zum Spielen auf dem Handy den Code scannen:
 
 ## Steuerung
 
-- **Schläger bewegen:** Maus, Finger, W/S oder Pfeiltasten
+- **Schläger bewegen:** Maus, Finger, WASD oder Pfeiltasten
 - **Start und Pause:** Leertaste (Start auch per Klick oder Tippen)
+
+Das Spielfeld füllt das ganze Browserfenster. Im Hochformat spielst du unten, der Computer oben.
 
 ## Lokal spielen
 
